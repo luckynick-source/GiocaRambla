@@ -264,7 +264,7 @@ function waPanel(R){
   ${box('wa2','Invito alla serata',w.t2,'Per il gruppo e per gli ospiti: elenca i tavoli con i posti liberi.')}</div>`;
 }
 function renderPanels(R){
-  let h='';const mine=S.me&&S.membri[S.me];
+  let h='';if(!S.owner)$('#richieste').innerHTML='';const mine=S.me&&S.membri[S.me];
   if(S.me&&!mine)h+=`<div class="panel"><h3>Unisciti alle serate</h3><p>Registrati una volta: un amministratore confermerà la tua iscrizione e potrai segnare la presenza e prenotare il posto al tavolo.</p>
     <form data-form="reg"><label>Nome o nickname<input name="nome" required maxlength="40"></label>
     <label>Partecipo come<select name="richiesta"><option value="ospite">Ospite</option><option value="membro">Membro del gruppo</option></select></label>
@@ -274,7 +274,10 @@ function renderPanels(R){
   if(S.owner){
     const ids=Object.keys(S.membri),pend=ids.filter(id=>!ok(id)),act=ids.filter(id=>ok(id));
     const mem=membriOrd(),osp=act.filter(id=>tipo(id)==='ospite').sort((a,b)=>cmpN(nome(a),nome(b))),c=cfg();
-    h+=`<div class="panel"><h3>Richieste di iscrizione</h3><p>${pend.length?'Da confermare':'Nessuna richiesta in attesa.'}</p><ul class="list">${pend.map(id=>`<li><span>${esc(nome(id))}<small>Chiede di entrare come ${esc(S.membri[id].richiesta||'membro')} · ${esc(S.membri[id].come||'')}</small></span><span class="row"><button class="b sm" data-act="appr" data-v="membro" data-id="${esc(id)}">Membro</button><button class="b sm ghost" data-act="appr" data-v="ospite" data-id="${esc(id)}">Ospite</button><button class="b sm warn" data-act="delm" data-id="${esc(id)}">Rifiuta</button></span></li>`).join('')}</ul></div>`;
+    /* Le richieste in attesa compaiono in cima alla pagina, così l'admin le vede appena apre l'app. */
+    const ric=`<div class="panel ric"><h3>Richieste di iscrizione (${pend.length})</h3><p>Da confermare</p><ul class="list">${pend.map(id=>`<li><span>${esc(nome(id))}<small>Chiede di entrare come ${esc(S.membri[id].richiesta||'membro')} · ${esc(S.membri[id].come||'')}</small></span><span class="row"><button class="b sm" data-act="appr" data-v="membro" data-id="${esc(id)}">Membro</button><button class="b sm ghost" data-act="appr" data-v="ospite" data-id="${esc(id)}">Ospite</button><button class="b sm warn" data-act="delm" data-id="${esc(id)}">Rifiuta</button></span></li>`).join('')}</ul></div>`;
+    $('#richieste').innerHTML=pend.length?ric:'';
+    if(!pend.length)h+=`<div class="panel"><h3>Richieste di iscrizione</h3><p>Nessuna richiesta in attesa.</p></div>`;
     h+=`<div class="panel"><h3>Regole dei turni</h3><p>Scadenza per la conferma dei turnisti e orario entro cui il sostituto propone il gioco.</p>
       <form data-form="cfg"><label>Luogo delle serate<input name="luogo" maxlength="120" value="${esc(c.luogo)}"></label><div class="two"><label>Conferma turnisti<select name="giorni">${[[2,'Lunedì'],[1,'Martedì'],[0,'Mercoledì']].map(([v,l])=>`<option value="${v}"${+c.giorni===v?' selected':''}>${l}</option>`).join('')}</select></label><label>Entro le ore<input name="ora" type="time" required value="${esc(c.ora)}"></label><label>Proposte entro mercoledì ore<input name="propOra" type="time" required value="${esc(c.propOra)}"></label><label>Iscrizioni chiuse mercoledì ore<input name="chiusOra" type="time" required value="${esc(c.chiusOra)}"></label></div>
       <h4>Far ripartire il giro (facoltativo)</h4><div class="two"><label>Da<select name="inizio"><option value="">Ordine naturale</option>${mem.map(m=>`<option value="${esc(m.nome)}"${c.inizio===m.nome?' selected':''}>${esc(m.nome)}</option>`).join('')}</select></label><label>Dalla serata del<input name="inizioDa" type="date" value="${esc(c.inizioDa||S.sel||'')}"></label></div>
@@ -378,7 +381,7 @@ async function auth(k,v,f){
 }
 function renderAuth(){
   const t=S.authTab||'login';
-  $('#me').innerHTML='Non hai effettuato l\'accesso';$('#dates').innerHTML='';$('#panels').innerHTML='';$('#mese').innerHTML='';$('#help').innerHTML='';$('#help').dataset.h='';$('#help').hidden=true;
+  $('#me').innerHTML='Non hai effettuato l\'accesso';$('#dates').innerHTML='';$('#panels').innerHTML='';$('#richieste').innerHTML='';$('#mese').innerHTML='';$('#help').innerHTML='';$('#help').dataset.h='';$('#help').hidden=true;
   if(!sb){$('#night').innerHTML='<div class="empty">Sito non ancora collegato al database: mancano le impostazioni SUPABASE_URL e SUPABASE_ANON_KEY.</div>';return}
   const tab=(v,l)=>`<button type="button" class="b ${t===v?'':'ghost'}" data-act="authtab" data-v="${v}" aria-pressed="${t===v}">${l}</button>`;
   $('#night').innerHTML=`<div class="panel auth"><div class="tabs">${tab('login','Accedi')}${tab('signup','Registrati')}</div>
