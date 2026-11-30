@@ -95,3 +95,4 @@ footer{color:var(--mut);font-size:13px}
 .auth{max-width:460px;margin:12px auto}
 .tabs{display:flex;gap:8px;margin-bottom:14px}
 .chip button{background:none;border:0;color:var(--acc);font:inherit;cursor:pointer;padding:0;text-decoration:underline}
+#luogo a{color:var(--mut);text-decoration-color:var(--line)}
