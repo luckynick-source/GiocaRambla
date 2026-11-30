@@ -386,7 +386,9 @@ function renderAuth(){
 
 /* ---------- Avvio ---------- */
 const CFG=window.GR_CONFIG||{};
-sb=CFG.url&&CFG.key?createClient(CFG.url,CFG.key):null;
+const cfgOk=/^https:\/\/[\x21-\x7e]+$/.test(CFG.url||'')&&/^[\x21-\x7e]{20,}$/.test(CFG.key||'');
+sb=cfgOk?createClient(CFG.url,CFG.key):null;
+if(CFG.url&&!cfgOk)setTimeout(()=>note('Impostazioni del sito non valide: la chiave SUPABASE_ANON_KEY su Vercel è incompleta o contiene caratteri strani (ad es. "…"). Va ricopiata per intero.'),0);
 let lastUser;
 function onSession(session){
   const u=session?.user?.id||null;if(u===lastUser)return;lastUser=u;
