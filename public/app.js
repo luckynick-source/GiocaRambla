@@ -28,6 +28,10 @@ const fineSerata=iso=>at(iso,-1,'00:00');
 const chiusIsc=iso=>at(iso,0,cfg().chiusOra);
 const nTurnisti=n=>n<=5?1:Math.ceil(n/4);
 const tavoliDi=sid=>S.tavoli.filter(t=>t.serata===sid);
+/* Un tavolo è attivo finché chi l'ha proposto è tra i presenti. Se si toglie, il tavolo resta
+   visibile ma sospeso (non si prenotano posti) e torna attivo se il proponente ritorna. */
+const attivo=t=>!t.propostoId||pres(t.propostoId,t.serata)==='si';
+const tavoliAttivi=sid=>tavoliDi(sid).filter(attivo);
 
 function membriOrd(){return Object.keys(S.membri).filter(id=>ok(id)&&tipo(id)==='membro').map(id=>({id,nome:nome(id)})).sort((a,b)=>cmpN(a.nome,b.nome)||a.id.localeCompare(b.id))}
 function pres(u,sid){
@@ -51,7 +55,7 @@ function calcTurni(){
     if(c.inizio&&c.inizioDa&&!reset&&s.id>=c.inizioDa){ptr={nome:c.inizio,incl:true};reset=true}
     const pr=conStato(s.id,'si'),sc=scad(s.id),closed=now>=sc;
     const prScad=closed?pr.filter(u=>{const t=presTs(u,s.id);return !t||new Date(t)<=sc}):pr;
-    const tvS=tavoliDi(s.id),attesa=tvS.reduce((a,t)=>a+seats(t).wait.length,0),props=new Set(tvS.map(t=>t.propostoId).filter(u=>u&&pr.includes(u))).size;
+    const tvS=tavoliAttivi(s.id),attesa=tvS.reduce((a,t)=>a+seats(t).wait.length,0),props=new Set(tvS.map(t=>t.propostoId).filter(u=>u&&pr.includes(u))).size;
     const kBase=nTurnisti(prScad.length);
     /* Un tavolo proposto in più (ad es. dall'admin) aggiunge un turnista solo se i presenti bastano
        a riempire un altro tavolo da almeno 3: con 2 presenti resta 1 turnista. */
@@ -156,8 +160,8 @@ function renderMese(){
   ${al.length?`<div class="panel" style="margin-top:22px"><h3>Albo dei vincitori</h3><ul class="list">${al.map(([m,v])=>`<li><span>${ICO(1)} ${esc((v.nomi||[]).join(', '))}</span><span class="tag w">${esc(meseNome(m))} · ${esc(v.punti)} pt</span></li>`).join('')}</ul></div>`:''}`;
 }
 function renderNight(ser,r,app){
-  const sid=ser.id,tv=tavoliDi(sid).sort((a,b)=>String(a.creato).localeCompare(String(b.creato)));
-  const myT=Object.keys(S.isc[S.me]||{}),myP=pres(S.me,sid),sc=scad(sid),pe=propEntro(sid);
+  const sid=ser.id,tvAll=tavoliDi(sid).sort((a,b)=>(attivo(b)-attivo(a))||String(a.creato).localeCompare(String(b.creato))),tv=tvAll.filter(attivo),sosp=tvAll.filter(t=>!attivo(t));
+  const myT=Object.keys(S.isc[S.me]||{}).filter(id=>tv.some(x=>x.id===id)),myP=pres(S.me,sid),sc=scad(sid),pe=propEntro(sid);
   const mySlot=r.slots.find(x=>x.u===S.me),mySalt=r.salt.find(x=>x.u===S.me);
   const used=[...r.slots,...r.salt].map(x=>x.u),fila=inFila(r.ptrNext,3,used);
   const forse=conStato(sid,'forse'),posti=tv.reduce((a,t)=>a+Math.max(1,+t.max||4),0);
@@ -189,21 +193,22 @@ function renderNight(ser,r,app){
     ${app&&!lock?`<div class="row" role="group" aria-label="La tua presenza">${seg('si','Ci sono')}${seg('forse','Forse')}${seg('no','Non vengo')}</div>`:''}
     <h4>Presenti (${r.pr.length})${tardivi>0?' · '+tardivi+' dopo la scadenza':''}</h4><div class="names">${r.pr.map(nomeT).join(', ')||'<i>Ancora nessuno</i>'}</div>
     ${forse.length?`<h4>Forse (${forse.length})</h4><div class="names">${forse.map(nomeT).join(', ')}</div>`:''}</div>`;
-  const grid=tv.length?'<div class="grid">'+tv.map(t=>{
+  const grid=tvAll.length?'<div class="grid">'+tvAll.map(t=>{const on=attivo(t);
     const s=seats(t),inT=s.in.some(x=>x.u===S.me),inW=s.wait.some(x=>x.u===S.me),other=!inT&&!inW&&myT.some(id=>tv.find(x=>x.id===id));
     const dots=Array.from({length:s.mx},(_,i)=>meeple(COLS[i%COLS.length],!!s.in[i])).join('');
     const bgg=(/^https:\/\//.test(t.bgg||'')?`<a href="${esc(t.bgg)}" target="_blank" rel="noopener">BoardGameGeek</a>`:'')+(ytId(t.tutorial)?`<a href="https://www.youtube.com/watch?v=${ytId(t.tutorial)}" target="_blank" rel="noopener">▶ Tutorial in italiano</a>`:'');
     const cover=okImg(t.img)?t.img:ytId(t.tutorial)?`https://i.ytimg.com/vi/${ytId(t.tutorial)}/hqdefault.jpg`:'';
     let btn='';
-    if(app&&!lock)btn=inT||inW?`<button class="b ghost" data-act="leave" data-id="${esc(t.id)}">Annulla</button>`:`<button class="b" data-act="join" data-id="${esc(t.id)}">${s.in.length>=s.mx?'Tavolo pieno: lista d\'attesa':other?'Sposta qui':'Mi siedo qui'}</button>`;
+    if(app&&!lock)btn=inT||inW?`<button class="b ghost" data-act="leave" data-id="${esc(t.id)}">Annulla</button>`:!on?'':`<button class="b" data-act="join" data-id="${esc(t.id)}">${s.in.length>=s.mx?'Tavolo pieno: lista d\'attesa':other?'Sposta qui':'Mi siedo qui'}</button>`;
     const canDel=S.owner||(t.propostoId&&t.propostoId===S.me);
-    return `<article class="table">${cover?`<img class="cover" src="${esc(cover)}" alt="${esc(t.gioco)}" loading="lazy">`:''}<h3>${esc(t.gioco)}</h3>
+    return `<article class="table${on?'':' off'}">${on?'':`<p class="sosp"><b>Sospeso:</b> ${esc(t.propostoNome||'chi l\'ha proposto')} non viene più. Torna attivo se ${esc(t.propostoNome||'il proponente')} conferma di nuovo la presenza${inT||inW?'. Intanto scegli un altro tavolo':''}.</p>`}${cover?`<img class="cover" src="${esc(cover)}" alt="${esc(t.gioco)}" loading="lazy">`:''}<h3>${esc(t.gioco)}</h3>
     <div class="meta"><span>${esc(t.min||1)}–${esc(s.mx)} giocatori</span><span>${esc(t.durata||'?')} min</span><span>Peso ${esc(t.peso||'?')}/5</span>${bgg}</div>
     <div class="seats" aria-label="${s.in.length} posti occupati su ${s.mx}">${dots}</div>
     <div class="who">${s.in.length?'Al tavolo: <b>'+s.in.map(x=>esc(nome(x.u))).join(', ')+'</b>':'Ancora nessuno al tavolo'}${s.wait.length?'<br>In attesa: '+s.wait.map(x=>esc(nome(x.u))).join(', '):''}<br>Proposto da ${esc(t.propostoNome||'—')}</div>
-    ${podio(t,s,app,iniziata)}
-    <div class="row">${btn}${inT?'<span class="tag">Sei al tavolo</span>':inW?'<span class="tag w">Sei in lista d\'attesa</span>':''}${canDel&&!r.frozen&&!passata?`<button class="b warn" data-act="deltav" data-id="${esc(t.id)}" aria-label="Elimina tavolo">Elimina</button>`:''}</div></article>`;
-  }).join('')+'</div>':`<div class="empty">Ancora nessun gioco proposto per questa serata.${r.slots.length?' Tocca a '+esc(r.slots.map(x=>nome(x.u)).join(', '))+'.':''}</div>`;
+    ${on?podio(t,s,app,iniziata):''}
+    <div class="row">${btn}${inT&&on?'<span class="tag">Sei al tavolo</span>':inW?'<span class="tag w">Sei in lista d\'attesa</span>':''}${canDel&&!r.frozen&&!passata?`<button class="b warn" data-act="deltav" data-id="${esc(t.id)}" aria-label="Elimina tavolo">Elimina</button>`:''}</div></article>`;
+  }).join('')+'</div>':'';
+  const vuoto=tv.length?'':`<div class="empty">${sosp.length?'Nessun tavolo attivo per ora.':'Ancora nessun gioco proposto per questa serata.'}${r.slots.length?' Tocca a '+esc(r.slots.map(x=>nome(x.u)).join(', '))+'.':''}</div>`;
   const form=canProp?`<div class="panel" style="margin-top:22px"><h3>Proponi un gioco</h3><p>${mySlot?'Sei di turno: aggiungi uno o più tavoli per questa serata. Proporre un gioco conferma anche la tua presenza.':'Come admin puoi aggiungere tavoli anche se non sei di turno.'}</p>
     <form data-form="prop"><label>Gioco<input name="gioco" required maxlength="80" placeholder="Es. Terraforming Mars"></label>
         <div class="two"><label>Min giocatori<input name="min" type="number" min="1" max="12" value="3"></label><label>Max giocatori (al tavolo max 5)<input name="max" type="number" min="1" max="5" value="4"></label><label>Durata (min)<input name="durata" type="number" min="10" max="600" step="5" value="90"></label><label>Peso 1–5<input name="peso" type="number" min="1" max="5" step="0.1" value="2.5"></label></div>
@@ -212,7 +217,7 @@ function renderNight(ser,r,app){
     <div><button class="b">Aggiungi tavolo</button></div></form></div>`:'';
   return `<h2>${esc(fmt(sid))}</h2>
   <div class="turn"><span>Presenti: <strong>${r.pr.length}</strong></span><span>Turnisti: <strong>${r.k}</strong></span><span>${tv.length} ${tv.length===1?'tavolo':'tavoli'} · ${liberi} ${liberi===1?'posto libero':'posti liberi'} su ${posti}</span>${!r.frozen?`<span>Proposte entro: <strong>${esc(quando(pe))}</strong></span>`:''}</div>
-  <div class="duo">${turniCard}${presCard}</div>${grid}${form}`;
+  <div class="duo">${turniCard}${presCard}</div>${vuoto}${grid}${form}`;
 }
 
 function renderHelp(){
@@ -236,7 +241,7 @@ function waTesti(R){
   const ser=S.serate.find(s=>s.id===S.sel);if(!ser)return null;const r=R[ser.id];if(!r)return null;
   const g=fmt(ser.id),G=g.charAt(0).toUpperCase()+g.slice(1),sc=scad(ser.id),c=cfg();
   const used=[...r.slots,...r.salt].map(x=>x.u),fila=inFila(r.ptrNext,2,used).map(nome);
-  const turn=r.slots.map(x=>nome(x.u)),tv=tavoliDi(ser.id);
+  const turn=r.slots.map(x=>nome(x.u)),tv=tavoliAttivi(ser.id);
   let t1=`🎲 GiocaRambla · ${G}\n\n`;
   if(!r.chiuso){
     t1+=`Di turno per scegliere i giochi: *${turn.join(', ')||'da definire'}*.\n\nVi chiedo due cose, prima possibile:\n1. Confermate la presenza nell'app (al massimo entro *${quando(sc)}*, poi il turno passa a ${fila.join(', ')||'chi viene dopo'}).\n2. Inserite nell'app il gioco che portate: *titolo e numero di giocatori* (min–max).\n\n`;
@@ -330,7 +335,7 @@ document.addEventListener('click',e=>{
   if(a==='logout'){sb.auth.signOut();return}
   if(a==='copia'){const t=document.getElementById(id);const done=()=>{b.textContent='Copiato!';setTimeout(()=>{b.textContent='Copia'},1500)};t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(done,()=>{try{document.execCommand('copy');done()}catch(_){note('Copia non riuscita: seleziona il testo e copialo a mano.')}});return}
   if(a==='pres')w(async()=>{const sid=S.sel,m=myMap(),p=myPres();if(v==='no'||v==='forse'){for(const k of Object.keys(m)){const o=S.tavoli.find(x=>x.id===k);if(o&&o.serata===sid)delete m[k]}}p[sid]=v;await saveMe(m,p)});
-  if(a==='join')w(async()=>{const t=S.tavoli.find(x=>x.id===id);const m=myMap(),p=myPres();for(const k of Object.keys(m)){const o=S.tavoli.find(x=>x.id===k);if(!o||o.serata===t.serata)delete m[k]}m[id]=new Date().toISOString();p[t.serata]='si';await saveMe(m,p)});
+  if(a==='join')w(async()=>{const t=S.tavoli.find(x=>x.id===id);if(!t||!attivo(t))throw new Error('Questo tavolo è sospeso: chi l\'ha proposto non viene più.');const m=myMap(),p=myPres();for(const k of Object.keys(m)){const o=S.tavoli.find(x=>x.id===k);if(!o||o.serata===t.serata)delete m[k]}m[id]=new Date().toISOString();p[t.serata]='si';await saveMe(m,p)});
   if(a==='leave')w(async()=>{const m=myMap();delete m[id];await saveMe(m,myPres())});
   if(a==='deltav'){if(!confirm('Eliminare questo tavolo?'))return;w(async()=>chk(await sb.from('tavoli').delete().eq('id',id)))}
   if(a==='appr')w(async()=>chk(await sb.from('profili').update({approvato:true,tipo:v==='ospite'?'ospite':'membro'}).eq('id',id)));
