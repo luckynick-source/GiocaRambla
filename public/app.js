@@ -3,7 +3,7 @@ import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const COLS=['#ffc53d','#ff7a7a','#6cb6ff','#62d6a0','#c99bff','#ff9f43','#4dd8e6','#f78fb3'];
-const DEF={giorni:1,ora:'21:00',propOra:'18:00',chiusOra:'20:00',inizio:'',inizioDa:''};
+const DEF={luogo:'Via Don Giovanni Bosco, 37, 35010 Pieve PD',giorni:1,ora:'21:00',propOra:'18:00',chiusOra:'20:00',inizio:'',inizioDa:''};
 const S={rep:{},albo:{},serate:[],tavoli:[],isc:{},pres:{},pts:{},membri:{},appr:{},cfg:{},me:null,owner:false,sel:null,busy:false,loaded:false,live:new Set()};
 const NSUB=6;
 let sb=null;
@@ -99,6 +99,7 @@ const meeple=(c,f)=>`<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#m" 
 const nomeT=u=>esc(nome(u))+(tipo(u)==='ospite'?' <i>(ospite)</i>':'');
 
 function render(){
+  const lg=cfg().luogo;$('#luogo').innerHTML=lg?`📍 <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lg)}" target="_blank" rel="noopener">${esc(lg)}</a>`:'';
   if(!S.me){renderAuth();return}
   const R=calcTurni();freeze(R);
   const up=S.serate.filter(s=>s.id>=today()),past=S.serate.filter(s=>s.id<today()).slice(-6),vis=[...past,...up];
@@ -240,7 +241,7 @@ function waTesti(R){
   }else{
     t1+=`Turnisti confermati: *${turn.join(', ')||'nessuno'}*.`+(r.salt.length?`\nSubentrano a ${r.salt.map(x=>nome(x.u)).join(', ')}, che non hanno confermato in tempo.`:'')+`\nProponete il vostro gioco nell'app entro mercoledì alle ${c.propOra}.\n👉 ${LINK}`;
   }
-  let t2=`🎲 Serata giochi GiocaRambla\n${G}, 21:00–24:00\n\n`;
+  let t2=`🎲 Serata giochi GiocaRambla\n${G}, 21:00–24:00\n${c.luogo?'📍 '+c.luogo+'\n':''}\n`;
   if(tv.length)t2+='Tavoli proposti:\n'+tv.map(t=>{const x=seats(t),l=Math.max(0,x.mx-x.in.length);return `• ${t.gioco} (${l?l+(l===1?' posto libero':' posti liberi'):'pieno'})`}).join('\n')+'\n\n';
   else t2+=`I giochi li propone ${turn.join(', ')||'chi è di turno'}: a breve nell'app.\n\n`;
   t2+=`Vieni anche tu, ospiti benvenuti! Segna la presenza e scegli il tuo tavolo qui:\n👉 ${LINK}\nIscrizioni fino a mercoledì alle ${c.chiusOra}.`;
@@ -267,7 +268,7 @@ function renderPanels(R){
     const mem=membriOrd(),osp=act.filter(id=>tipo(id)==='ospite').sort((a,b)=>cmpN(nome(a),nome(b))),c=cfg();
     h+=`<div class="panel"><h3>Richieste di iscrizione</h3><p>${pend.length?'Da confermare':'Nessuna richiesta in attesa.'}</p><ul class="list">${pend.map(id=>`<li><span>${esc(nome(id))}<small>Chiede di entrare come ${esc(S.membri[id].richiesta||'membro')} · ${esc(S.membri[id].come||'')}</small></span><span class="row"><button class="b sm" data-act="appr" data-v="membro" data-id="${esc(id)}">Membro</button><button class="b sm ghost" data-act="appr" data-v="ospite" data-id="${esc(id)}">Ospite</button><button class="b sm warn" data-act="delm" data-id="${esc(id)}">Rifiuta</button></span></li>`).join('')}</ul></div>`;
     h+=`<div class="panel"><h3>Regole dei turni</h3><p>Scadenza per la conferma dei turnisti e orario entro cui il sostituto propone il gioco.</p>
-      <form data-form="cfg"><div class="two"><label>Conferma turnisti<select name="giorni">${[[2,'Lunedì'],[1,'Martedì'],[0,'Mercoledì']].map(([v,l])=>`<option value="${v}"${+c.giorni===v?' selected':''}>${l}</option>`).join('')}</select></label><label>Entro le ore<input name="ora" type="time" required value="${esc(c.ora)}"></label><label>Proposte entro mercoledì ore<input name="propOra" type="time" required value="${esc(c.propOra)}"></label><label>Iscrizioni chiuse mercoledì ore<input name="chiusOra" type="time" required value="${esc(c.chiusOra)}"></label></div>
+      <form data-form="cfg"><label>Luogo delle serate<input name="luogo" maxlength="120" value="${esc(c.luogo)}"></label><div class="two"><label>Conferma turnisti<select name="giorni">${[[2,'Lunedì'],[1,'Martedì'],[0,'Mercoledì']].map(([v,l])=>`<option value="${v}"${+c.giorni===v?' selected':''}>${l}</option>`).join('')}</select></label><label>Entro le ore<input name="ora" type="time" required value="${esc(c.ora)}"></label><label>Proposte entro mercoledì ore<input name="propOra" type="time" required value="${esc(c.propOra)}"></label><label>Iscrizioni chiuse mercoledì ore<input name="chiusOra" type="time" required value="${esc(c.chiusOra)}"></label></div>
       <h4>Far ripartire il giro (facoltativo)</h4><div class="two"><label>Da<select name="inizio"><option value="">Ordine naturale</option>${mem.map(m=>`<option value="${esc(m.nome)}"${c.inizio===m.nome?' selected':''}>${esc(m.nome)}</option>`).join('')}</select></label><label>Dalla serata del<input name="inizioDa" type="date" value="${esc(c.inizioDa||S.sel||'')}"></label></div>
       <div><button class="b">Salva regole</button></div></form></div>`;
     h+=`<div class="panel"><h3>Calendario</h3><p>Aggiungi una serata: i turnisti vengono calcolati in automatico.</p>
@@ -348,7 +349,7 @@ document.addEventListener('submit',e=>{
     chk(await sb.from('tavoli').insert({serata:sid,gioco:v.gioco.trim().slice(0,80),giocatori_min:Math.min(12,mn),giocatori_max:mx,durata:+v.durata||90,peso:Math.min(5,Math.max(1,+v.peso||2.5)),bgg:/^https:\/\//.test(v.bgg)?v.bgg:'',tutorial:ytId(v.tutorial)?'https://www.youtube.com/watch?v='+ytId(v.tutorial):'',proposto_id:S.me,proposto_nome:nome(S.me)}));
     if(S.pres[S.me]?.[sid]!=='si'){const p=myPres();p[sid]='si';await saveMe(myMap(),p)}f.reset()});
   if(k==='ser')w(async()=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v.data))return;if(!S.serate.find(s=>s.id===v.data))chk(await sb.from('serate').insert({id:v.data}));S.sel=v.data});
-  if(k==='cfg')w(async()=>{const t=x=>/^\d{2}:\d{2}$/.test(x)?x:null;chk(await sb.from('config').upsert({id:'regole',data:{giorni:Math.min(2,Math.max(0,+v.giorni||0)),ora:t(v.ora)||DEF.ora,propOra:t(v.propOra)||DEF.propOra,chiusOra:t(v.chiusOra)||DEF.chiusOra,inizio:v.inizio?String(v.inizio).slice(0,40):'',inizioDa:v.inizio&&/^\d{4}-\d{2}-\d{2}$/.test(v.inizioDa)?v.inizioDa:''}}))});
+  if(k==='cfg')w(async()=>{const t=x=>/^\d{2}:\d{2}$/.test(x)?x:null;chk(await sb.from('config').upsert({id:'regole',data:{luogo:String(v.luogo||'').trim().slice(0,120),giorni:Math.min(2,Math.max(0,+v.giorni||0)),ora:t(v.ora)||DEF.ora,propOra:t(v.propOra)||DEF.propOra,chiusOra:t(v.chiusOra)||DEF.chiusOra,inizio:v.inizio?String(v.inizio).slice(0,40):'',inizioDa:v.inizio&&/^\d{4}-\d{2}-\d{2}$/.test(v.inizioDa)?v.inizioDa:''}}))});
 });
 
 /* ---------- Accesso ---------- */
@@ -386,7 +387,9 @@ function renderAuth(){
 
 /* ---------- Avvio ---------- */
 const CFG=window.GR_CONFIG||{};
-sb=CFG.url&&CFG.key?createClient(CFG.url,CFG.key):null;
+const cfgOk=/^https:\/\/[\x21-\x7e]+$/.test(CFG.url||'')&&/^[\x21-\x7e]{20,}$/.test(CFG.key||'');
+sb=cfgOk?createClient(CFG.url,CFG.key):null;
+if(CFG.url&&!cfgOk)setTimeout(()=>note('Impostazioni del sito non valide: la chiave SUPABASE_ANON_KEY su Vercel è incompleta o contiene caratteri strani (ad es. "…"). Va ricopiata per intero.'),0);
 let lastUser;
 function onSession(session){
   const u=session?.user?.id||null;if(u===lastUser)return;lastUser=u;
