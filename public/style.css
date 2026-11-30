@@ -103,3 +103,4 @@ header.band{padding-top:calc(clamp(20px,3.5vw,48px) + env(safe-area-inset-top))}
 footer.band{padding-bottom:calc(clamp(20px,3.5vw,48px) + env(safe-area-inset-bottom))}
 .table.off{opacity:.6;box-shadow:none;border-style:dashed}
 .table .sosp{margin:0;font-size:14px;color:var(--mut)}
+#richieste .ric{margin-bottom:18px;border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
