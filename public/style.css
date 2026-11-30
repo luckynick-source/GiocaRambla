@@ -101,3 +101,5 @@ footer{color:var(--mut);font-size:13px}
 header.band{padding-top:calc(clamp(20px,3.5vw,48px) + env(safe-area-inset-top))}
 .band{padding-left:max(5vw,16px,env(safe-area-inset-left));padding-right:max(5vw,16px,env(safe-area-inset-right))}
 footer.band{padding-bottom:calc(clamp(20px,3.5vw,48px) + env(safe-area-inset-bottom))}
+.table.off{opacity:.6;box-shadow:none;border-style:dashed}
+.table .sosp{margin:0;font-size:14px;color:var(--mut)}
