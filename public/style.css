@@ -96,3 +96,8 @@ footer{color:var(--mut);font-size:13px}
 .tabs{display:flex;gap:8px;margin-bottom:14px}
 .chip button{background:none;border:0;color:var(--acc);font:inherit;cursor:pointer;padding:0;text-decoration:underline}
 #luogo a{color:var(--mut);text-decoration-color:var(--line)}
+
+/* App sulla Home di iPhone: spazio per la barra di stato e i bordi arrotondati */
+header.band{padding-top:calc(clamp(20px,3.5vw,48px) + env(safe-area-inset-top))}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left));padding-right:max(5vw,16px,env(safe-area-inset-right))}
+footer.band{padding-bottom:calc(clamp(20px,3.5vw,48px) + env(safe-area-inset-bottom))}
