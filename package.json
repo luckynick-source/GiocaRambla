@@ -1,0 +1,10 @@
+{
+  "name": "giocarambla",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Serate di gioco GiocaRambla: tavoli, turni, presenze e classifiche",
+  "scripts": {
+    "build": "node build.js",
+    "start": "node build.js && npx --yes serve dist"
+  }
+}
