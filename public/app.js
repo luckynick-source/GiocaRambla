@@ -52,7 +52,10 @@ function calcTurni(){
     const pr=conStato(s.id,'si'),sc=scad(s.id),closed=now>=sc;
     const prScad=closed?pr.filter(u=>{const t=presTs(u,s.id);return !t||new Date(t)<=sc}):pr;
     const tvS=tavoliDi(s.id),attesa=tvS.reduce((a,t)=>a+seats(t).wait.length,0),props=new Set(tvS.map(t=>t.propostoId).filter(u=>u&&pr.includes(u))).size;
-    const kBase=nTurnisti(prScad.length),extra=Math.max(Math.floor(attesa/3),props-kBase,0),k=kBase+extra;
+    const kBase=nTurnisti(prScad.length);
+    /* Un tavolo proposto in più (ad es. dall'admin) aggiunge un turnista solo se i presenti bastano
+       a riempire un altro tavolo da almeno 3: con 2 presenti resta 1 turnista. */
+    const maxTav=Math.max(kBase,Math.floor(pr.length/3)),extra=Math.max(Math.floor(attesa/3),Math.min(props,maxTav)-kBase,0),k=kBase+extra;
     if(s.esito&&Array.isArray(s.esito.turnisti)){
       R[s.id]={k:Math.max(1,s.esito.turnisti.length),pr,prScad,slots:s.esito.turnisti.map(u=>({u,st:'ok'})),salt:(s.esito.saltati||[]).map(u=>({u,why:'ha perso il turno'})),chiuso:true,frozen:true,ptrNext:{nome:s.esito.dopo||ptr.nome,incl:false}};
       if(s.esito.dopo)ptr={nome:s.esito.dopo,incl:false};continue;
