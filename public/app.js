@@ -2,7 +2,7 @@ import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const COLS=['#ffc53d','#ff7a7a','#6cb6ff','#62d6a0','#c99bff','#ff9f43','#4dd8e6','#f78fb3'];
+const COLS=['#f5b400','#ff6b57','#4a8cff','#16a394','#8b5cf6','#ff8a1f','#0fa9c4','#e85d9c'];
 const DEF={luogo:'Via Don Giovanni Bosco, 37, 35010 Pieve PD',giorni:1,ora:'21:00',propOra:'18:00',chiusOra:'20:00',inizio:'',inizioDa:''};
 const S={rep:{},albo:{},serate:[],tavoli:[],isc:{},pres:{},pts:{},membri:{},appr:{},cfg:{},me:null,owner:false,sel:null,busy:false,loaded:false,live:new Set()};
 const NSUB=6;
@@ -107,7 +107,7 @@ function seats(t){
   l.sort((a,b)=>a.ts<b.ts?-1:a.ts>b.ts?1:0);const mx=Math.min(5,Math.max(1,+t.max||4));
   return{in:l.slice(0,mx),wait:l.slice(mx),mx};
 }
-const meeple=(c,f)=>`<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#m" fill="${f?c:'none'}" stroke="${f?c:'#5a63a8'}" stroke-width="${f?0:1.4}"/></svg>`;
+const meeple=(c,f)=>`<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#m" fill="${f?c:'none'}" stroke="${f?c:'#b8aed8'}" stroke-width="${f?0:1.6}"/></svg>`;
 const nomeT=u=>esc(nome(u))+(tipo(u)==='ospite'?' <i>(ospite)</i>':'');
 
 function render(){
