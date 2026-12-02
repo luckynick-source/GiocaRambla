@@ -21,7 +21,8 @@ const idx = path.join(out, 'index.html');
 fs.writeFileSync(idx, fs.readFileSync(idx, 'utf8')
   .replace('href="style.css"', `href="style.css?v=${ver}"`)
   .replace('src="config.js"', `src="config.js?v=${ver}"`)
-  .replace('src="app.js"', `src="app.js?v=${ver}"`));
+  .replace('src="app.js"', `src="app.js?v=${ver}"`)
+  .replace('versione di prova', `versione di prova · aggiornata il ${new Date().toLocaleString('it-IT', { timeZone: 'Europe/Rome', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`));
 fs.writeFileSync(path.join(out, 'config.js'),
   'window.GR_CONFIG=' + JSON.stringify({ url, key }) + ';\n');
 console.log('dist/ pronta');
