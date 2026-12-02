@@ -9,6 +9,8 @@ const NSUB=6;
 /* Versione semplice per i nuovi: classifiche e istogramma del mese sono nascosti (non cancellati).
    Per riattivarli basta mettere true. */
 const CLASSIFICA=false;
+/* Messaggi WhatsApp nel pannello admin: nascosti per ora. Per riaverli basta mettere true. */
+const WHATSAPP=false;
 let sb=null;
 const ytId=u=>{const m=/^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/watch\?(?:.*&)?v=|youtu\.be\/)([\w-]{11})/.exec(String(u||''));return m?m[1]:''};
 const okImg=u=>/^\/_blob\/[\w-]+$|^https:\/\//.test(String(u||''));
@@ -289,7 +291,7 @@ function renderPanels(R){
     const li=(id,n)=>`<li><span>${n?`<span class="num">${n}</span>`:''}${esc(nome(id))}</span><span class="row"><button class="b sm ghost" data-act="tipo" data-v="${tipo(id)==='membro'?'ospite':'membro'}" data-id="${esc(id)}">Rendi ${tipo(id)==='membro'?'ospite':'membro'}</button><button class="b sm warn" data-act="delm" data-id="${esc(id)}">Rimuovi</button></span></li>`;
     h+=`<div class="panel"><h3>Membri e ospiti</h3><p>${mem.length} membri nel giro dei turni (in ordine), ${osp.length} ospiti.</p><ul class="list">${mem.map((m,i)=>li(m.id,i+1)).join('')}</ul>${osp.length?`<h4>Ospiti</h4><ul class="list">${osp.map(id=>li(id,0)).join('')}</ul>`:''}</div>`;
   }
-  if(S.owner)h+=waPanel(R);
+  if(S.owner&&WHATSAPP)h+=waPanel(R);
   $('#panels').innerHTML=h;
 }
 
