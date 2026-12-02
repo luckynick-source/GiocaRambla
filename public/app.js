@@ -6,6 +6,9 @@ const COLS=['#ffc53d','#ff7a7a','#6cb6ff','#62d6a0','#c99bff','#ff9f43','#4dd8e6
 const DEF={luogo:'Via Don Giovanni Bosco, 37, 35010 Pieve PD',giorni:1,ora:'21:00',propOra:'18:00',chiusOra:'20:00',inizio:'',inizioDa:''};
 const S={rep:{},albo:{},serate:[],tavoli:[],isc:{},pres:{},pts:{},membri:{},appr:{},cfg:{},me:null,owner:false,sel:null,busy:false,loaded:false,live:new Set()};
 const NSUB=6;
+/* Versione semplice per i nuovi: classifiche e istogramma del mese sono nascosti (non cancellati).
+   Per riattivarli basta mettere true. */
+const CLASSIFICA=false;
 let sb=null;
 const ytId=u=>{const m=/^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/watch\?(?:.*&)?v=|youtu\.be\/)([\w-]{11})/.exec(String(u||''));return m?m[1]:''};
 const okImg=u=>/^\/_blob\/[\w-]+$|^https:\/\//.test(String(u||''));
@@ -114,12 +117,12 @@ function render(){
   const mine=S.me&&S.membri[S.me],app=ok(S.me);
   $('#me').innerHTML=!S.me?'Accesso non disponibile':!mine?'Non sei ancora registrato':app?`Ciao <b>${esc(nome(S.me))}</b> · ${tipo(S.me)}${S.owner?' · admin':''}`:`<b>${esc(mine.nome)}</b> · in attesa di conferma`;
   $('#me').insertAdjacentHTML('beforeend',' · <button type="button" data-act="logout">Esci</button>');
-  $('#dates').innerHTML=vis.map(s=>{const r=R[s.id];const t=s.id<today()?(tavoliDi(s.id).some(x=>S.rep[x.id])?'classifiche':'conclusa'):r&&r.slots.length?r.slots.map(x=>nome(x.u)+(x.st==='attesa'?'?':'')).join(', '):'turno da definire';
+  $('#dates').innerHTML=vis.map(s=>{const r=R[s.id];const t=s.id<today()?(CLASSIFICA&&tavoliDi(s.id).some(x=>S.rep[x.id])?'classifiche':'conclusa'):r&&r.slots.length?r.slots.map(x=>nome(x.u)+(x.st==='attesa'?'?':'')).join(', '):'turno da definire';
     return `<button data-act="sel" data-id="${esc(s.id)}"${s.id<today()?' class="old"':''} aria-pressed="${s.id===S.sel}">${esc(fmt(s.id,{weekday:'short',day:'numeric',month:'short'}))}<small>${esc(t)}</small></button>`}).join('');
   const ser=vis.find(s=>s.id===S.sel);
   if(!ser){$('#night').innerHTML=S.loaded?'<div class="empty">Nessuna serata in calendario. L\'amministratore può aggiungerne una qui sotto.</div>':'';}
   else $('#night').innerHTML=renderNight(ser,R[ser.id]||{k:1,pr:[],prScad:[],slots:[],salt:[],chiuso:false,ptrNext:{nome:'',incl:true}},app);
-  renderHelp();renderPanels(R);renderMese();
+  renderHelp();renderPanels(R);if(CLASSIFICA)renderMese();else $('#mese').innerHTML='';
 }
 
 const ICO=p=>p===1?`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffc53d" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3v2H8v-2h3v-2.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3V3zM6 7v1a2 2 0 0 0 1 1.7V7H6zm11 0v2.7A2 2 0 0 0 18 8V7h-1zM7 20h10v1.5H7z"/></svg>`
@@ -170,7 +173,7 @@ function renderNight(ser,r,app){
   const canProp=app&&!r.frozen&&!passata&&(S.owner||!!mySlot);
   const nm=r.salt.map(x=>esc(nome(x.u))).join(', ');
   let msg='';
-  if(app&&passata)msg=`<p>Serata conclusa: le classifiche dei tavoli sono qui sotto.</p>`;
+  if(app&&passata)msg=CLASSIFICA?`<p>Serata conclusa: le classifiche dei tavoli sono qui sotto.</p>`:`<p>Serata conclusa.</p>`;
   else if(app&&iscChiuse&&!r.frozen)msg=`<p>Iscrizioni chiuse (${esc(quando(ci))}). Per cambi dell'ultimo minuto scrivi all'organizzatore.</p>`;
   else if(app){
     if(mySlot&&mySlot.st==='attesa')msg=`<p class="hi"><b>Sei di turno!</b> Conferma la presenza entro <b>${esc(quando(sc))}</b>, altrimenti il turno passa a ${fila[0]?esc(nome(fila[0])):'il prossimo in fila'}.</p>`;
@@ -183,13 +186,14 @@ function renderNight(ser,r,app){
     else msg=r.chiuso?`<p>Fai sapere se ci sei e scegli un posto libero a un tavolo.</p>`:`<p>Fai sapere se ci sei: il numero di presenti decide quanti turnisti propongono un gioco.</p>`;
   }
   const seg=(v,l)=>`<button class="b ${myP===v?'':'ghost'}" data-act="pres" data-v="${v}" aria-pressed="${myP===v}">${l}</button>`;
+  const kk=r.kBase??r.k,quanti=r.chiuso?(r.prScad||r.pr).length:r.pr.length;
   const turniCard=`<div class="panel"><h3>Chi sceglie i giochi</h3>
-    <p>${r.frozen?'Serata conclusa.':r.chiuso?`Turnisti fissati alla scadenza (${esc(quando(sc))}): con <b>${(r.prScad||r.pr).length}</b> presenti a quell'ora ${(r.kBase??r.k)===1?'c\'è <b>1 turnista</b>':'ci sono <b>'+(r.kBase??r.k)+' turnisti</b>'}. Chi si iscrive dopo riempie i tavoli esistenti; con 3 o più persone in lista d'attesa si apre un tavolo in più.${r.extra?` <b>Tavoli extra aperti: ${r.extra}.</b>`:''}`:`I turnisti confermano entro <b>${esc(quando(sc))}</b>. Chi non conferma perde il turno. Con <b>${r.pr.length}</b> ${r.pr.length===1?'presente':'presenti'} ${r.k===1?'c\'è <b>1 turnista</b>':'ci sono <b>'+r.k+' turnisti</b>'}.`}</p>
-    <ul class="list">${r.slots.map(x=>`<li><span>${esc(nome(x.u))}<small>${x.st==='ok'?'Presenza confermata':'Deve confermare la presenza'}${x.sub?' · subentrato':''}${x.ex?' · tavolo extra per la lista d\'attesa':''}</small></span>${x.st==='ok'?'<span class="tag">Di turno</span>':'<span class="tag w">In attesa</span>'}</li>`).join('')||'<li><span>Nessun membro nel giro dei turni</span></li>'}
-    ${r.salt.map(x=>`<li class="skip"><span><s>${esc(nome(x.u))}</s><small>Turno perso: ${esc(x.why)}</small></span></li>`).join('')}</ul>
-    ${fila.length&&!r.frozen?`<h4>Prossimi in fila</h4><div class="names">${fila.map(u=>esc(nome(u))).join(' → ')}</div>`:''}</div>`;
+    <p>${r.frozen?'Serata conclusa.':`Con <b>${quanti}</b> ${quanti===1?'presente':'presenti'} ${kk===1?'sceglie il gioco <b>1 persona</b>':'scelgono i giochi <b>'+kk+' persone</b>'}, a turno.${r.chiuso?'':` Chi è di turno conferma entro <b>${esc(quando(sc))}</b>, altrimenti tocca al successivo.`}`}</p>
+    <ul class="list">${r.slots.map(x=>`<li><span>${esc(nome(x.u))}<small>${x.st==='ok'?'Presenza confermata':'Deve confermare la presenza'}${x.ex?' · tavolo in più':''}</small></span>${x.st==='ok'?'<span class="tag">Di turno</span>':'<span class="tag w">Da confermare</span>'}</li>`).join('')||'<li><span>Nessun membro nel giro dei turni</span></li>'}
+    ${r.salt.map(x=>`<li class="skip"><span><s>${esc(nome(x.u))}</s><small>${esc(x.why)}</small></span></li>`).join('')}</ul>
+    ${S.owner&&fila.length&&!r.frozen?`<h4>Prossimi in fila (lo vedi solo tu)</h4><div class="names">${fila.map(u=>esc(nome(u))).join(' → ')}</div>`:''}</div>`;
   const presCard=`<div class="panel"><h3>Presenze</h3>${msg}
-    ${r.chiuso&&!r.frozen&&!iscChiuse?`<p>Iscrizioni aperte fino a ${esc(quando(ci))}, ma solo per i posti liberi ai tavoli già proposti (${liberi} ${liberi===1?'posto':'posti'}). Se i tavoli sono pieni si va in lista d'attesa: con 3 persone in attesa si apre un tavolo in più.</p>`:''}
+    ${r.chiuso&&!r.frozen&&!iscChiuse?`<p>Ancora ${liberi} ${liberi===1?'posto libero':'posti liberi'} ai tavoli, fino a ${esc(quando(ci))}.</p>`:''}
     ${app&&!lock?`<div class="row" role="group" aria-label="La tua presenza">${seg('si','Ci sono')}${seg('forse','Forse')}${seg('no','Non vengo')}</div>`:''}
     <h4>Presenti (${r.pr.length})${tardivi>0?' · '+tardivi+' dopo la scadenza':''}</h4><div class="names">${r.pr.map(nomeT).join(', ')||'<i>Ancora nessuno</i>'}</div>
     ${forse.length?`<h4>Forse (${forse.length})</h4><div class="names">${forse.map(nomeT).join(', ')}</div>`:''}</div>`;
@@ -197,42 +201,39 @@ function renderNight(ser,r,app){
     const s=seats(t),inT=s.in.some(x=>x.u===S.me),inW=s.wait.some(x=>x.u===S.me),other=!inT&&!inW&&myT.some(id=>tv.find(x=>x.id===id));
     const dots=Array.from({length:s.mx},(_,i)=>meeple(COLS[i%COLS.length],!!s.in[i])).join('');
     const bgg=(/^https:\/\//.test(t.bgg||'')?`<a href="${esc(t.bgg)}" target="_blank" rel="noopener">BoardGameGeek</a>`:'')+(ytId(t.tutorial)?`<a href="https://www.youtube.com/watch?v=${ytId(t.tutorial)}" target="_blank" rel="noopener">▶ Tutorial in italiano</a>`:'');
-    const cover=okImg(t.img)?t.img:ytId(t.tutorial)?`https://i.ytimg.com/vi/${ytId(t.tutorial)}/hqdefault.jpg`:'';
+    
     let btn='';
     if(app&&!lock)btn=inT||inW?`<button class="b ghost" data-act="leave" data-id="${esc(t.id)}">Annulla</button>`:!on?'':`<button class="b" data-act="join" data-id="${esc(t.id)}">${s.in.length>=s.mx?'Tavolo pieno: lista d\'attesa':other?'Sposta qui':'Mi siedo qui'}</button>`;
     const canDel=S.owner||(t.propostoId&&t.propostoId===S.me);
-    return `<article class="table${on?'':' off'}">${on?'':`<p class="sosp"><b>Sospeso:</b> ${esc(t.propostoNome||'chi l\'ha proposto')} non viene più. Torna attivo se ${esc(t.propostoNome||'il proponente')} conferma di nuovo la presenza${inT||inW?'. Intanto scegli un altro tavolo':''}.</p>`}${cover?`<img class="cover" src="${esc(cover)}" alt="${esc(t.gioco)}" loading="lazy">`:''}<h3>${esc(t.gioco)}</h3>
-    <div class="meta"><span>${esc(t.min||1)}–${esc(s.mx)} giocatori</span><span>${esc(t.durata||'?')} min</span><span>Peso ${esc(t.peso||'?')}/5</span>${bgg}</div>
+    return `<article class="table${on?'':' off'}">${on?'':`<p class="sosp"><b>Sospeso:</b> ${esc(t.propostoNome||'chi l\'ha proposto')} non viene più. Torna attivo se ${esc(t.propostoNome||'il proponente')} conferma di nuovo la presenza${inT||inW?'. Intanto scegli un altro tavolo':''}.</p>`}<h3>${esc(t.gioco)}</h3>
+    <div class="meta"><span>${esc(t.min||1)}–${esc(s.mx)} giocatori</span>${t.durata?`<span>${esc(t.durata)} min</span>`:''}${bgg}</div>
     <div class="seats" aria-label="${s.in.length} posti occupati su ${s.mx}">${dots}</div>
     <div class="who">${s.in.length?'Al tavolo: <b>'+s.in.map(x=>esc(nome(x.u))).join(', ')+'</b>':'Ancora nessuno al tavolo'}${s.wait.length?'<br>In attesa: '+s.wait.map(x=>esc(nome(x.u))).join(', '):''}<br>Proposto da ${esc(t.propostoNome||'—')}</div>
-    ${on?podio(t,s,app,iniziata):''}
+    ${on&&CLASSIFICA?podio(t,s,app,iniziata):''}
     <div class="row">${btn}${inT&&on?'<span class="tag">Sei al tavolo</span>':inW?'<span class="tag w">Sei in lista d\'attesa</span>':''}${canDel&&!r.frozen&&!passata?`<button class="b warn" data-act="deltav" data-id="${esc(t.id)}" aria-label="Elimina tavolo">Elimina</button>`:''}</div></article>`;
   }).join('')+'</div>':'';
   const vuoto=tv.length?'':`<div class="empty">${sosp.length?'Nessun tavolo attivo per ora.':'Ancora nessun gioco proposto per questa serata.'}${r.slots.length?' Tocca a '+esc(r.slots.map(x=>nome(x.u)).join(', '))+'.':''}</div>`;
-  const form=canProp?`<div class="panel" style="margin-top:22px"><h3>Proponi un gioco</h3><p>${mySlot?'Sei di turno: aggiungi uno o più tavoli per questa serata. Proporre un gioco conferma anche la tua presenza.':'Come admin puoi aggiungere tavoli anche se non sei di turno.'}</p>
+  const form=canProp?`<div class="panel" style="margin-top:22px"><h3>Proponi un gioco</h3><p>${mySlot?'Sei di turno: scrivi il gioco che porti. Puoi aggiungerne più di uno.':'Come admin puoi aggiungere tavoli anche se non sei di turno.'}</p>
     <form data-form="prop"><label>Gioco<input name="gioco" required maxlength="80" placeholder="Es. Terraforming Mars"></label>
-        <div class="two"><label>Min giocatori<input name="min" type="number" min="1" max="12" value="3"></label><label>Max giocatori (al tavolo max 5)<input name="max" type="number" min="1" max="5" value="4"></label><label>Durata (min)<input name="durata" type="number" min="10" max="600" step="5" value="90"></label><label>Peso 1–5<input name="peso" type="number" min="1" max="5" step="0.1" value="2.5"></label></div>
+    <label>Quanti giocatori al massimo (fino a 5)<input name="max" type="number" min="1" max="5" value="4"></label>
     <label>Link BoardGameGeek (facoltativo)<input name="bgg" type="url" placeholder="https://boardgamegeek.com/…"></label>
     <label>Tutorial su YouTube, in italiano (facoltativo)<input name="tutorial" type="url" placeholder="https://www.youtube.com/watch?v=…"></label>
+    <details class="altro"><summary>Altri dettagli (facoltativi)</summary><div class="two"><label>Min giocatori<input name="min" type="number" min="1" max="12" value="3"></label><label>Durata (min)<input name="durata" type="number" min="10" max="600" step="5" value="90"></label><label>Peso 1–5<input name="peso" type="number" min="1" max="5" step="0.1" value="2.5"></label></div></details>
     <div><button class="b">Aggiungi tavolo</button></div></form></div>`:'';
   return `<h2>${esc(fmt(sid))}</h2>
-  <div class="turn"><span>Presenti: <strong>${r.pr.length}</strong></span><span>Turnisti: <strong>${r.k}</strong></span><span>${tv.length} ${tv.length===1?'tavolo':'tavoli'} · ${liberi} ${liberi===1?'posto libero':'posti liberi'} su ${posti}</span>${!r.frozen?`<span>Proposte entro: <strong>${esc(quando(pe))}</strong></span>`:''}</div>
+  <div class="turn"><span>Presenti: <strong>${r.pr.length}</strong></span><span>${tv.length} ${tv.length===1?'tavolo':'tavoli'} · ${liberi} ${liberi===1?'posto libero':'posti liberi'}</span></div>
   <div class="duo">${turniCard}${presCard}</div>${vuoto}${grid}${form}`;
 }
 
 function renderHelp(){
   const c=cfg(),g=+c.giorni||0,gg=g===0?'il mercoledì stesso':g===1?'il martedì':g===2?'il lunedì':g+' giorni prima';
-  const h=`<summary>Come funzionano turni e presenze</summary><ul>
-  <li>Il <b>membro</b> è chi frequenta, o ha intenzione di frequentare, il gruppo con regolarità. I membri sono nel giro dei turni, in ordine alfabetico per nome. Gli <b>ospiti</b> si iscrivono alla singola serata e si siedono ai tavoli, ma non hanno turni.</li>
-  <li>Se la lista d'attesa dei tavoli pieni arriva ad almeno 3 persone si apre un nuovo tavolo: il turno passa al membro presente successivo in ordine alfabetico, anche dopo la scadenza.</li>
-  <li>Quanti turnisti: fino a 5 presenti 1, da 6 a 8 2, da 9 a 12 3, e così via (uno ogni 4 presenti), così ogni tavolo ha da 3 a 5 giocatori.</li>
-  <li>Chi è di turno deve confermare la presenza entro ${esc(gg)} alle ${esc(c.ora)}. Se dice che non viene, o non conferma in tempo, perde il turno e si passa al membro presente successivo.</li>
-  <li>“Forse” non conta come presenza: alla scadenza un turnista incerto perde il turno.</li>
-  <li>Il sostituto ha tempo fino a mercoledì alle ${esc(c.propOra)} per proporre il gioco. Il giro poi riprende da dove si è fermato.</li>
-  <li>Dopo la scadenza il numero di turnisti resta fisso: chi si iscrive più tardi occupa i posti liberi dei tavoli già proposti, fino al quinto giocatore, così non nascono tavoli extra all'ultimo minuto.</li>
-  <li>Le iscrizioni chiudono mercoledì alle ${esc(c.chiusOra)}.</li>
-  <li>Classifica: dalle 21:00 ogni tavolo ha le posizioni con coppa e medaglie. Il 1° prende tanti punti quanti sono i giocatori al tavolo, il 2° uno in meno, e così via. I punti si sommano nel mese; dei mesi passati resta il vincitore nell'albo.</li>
-  <li>Sedersi a un tavolo o proporre un gioco conferma automaticamente la presenza.</li></ul>`;
+  const h=`<summary>Come funziona</summary><ul>
+  <li>Segna se vieni (<b>Ci sono</b>, <b>Forse</b> o <b>Non vengo</b>), poi scegli il tuo tavolo con <b>Mi siedo qui</b>.</li>
+  <li>Ogni settimana alcuni membri, a turno in ordine alfabetico, scelgono i giochi: circa uno ogni 4 presenti.</li>
+  <li>Chi è di turno conferma la presenza entro ${esc(gg)} alle ${esc(c.ora)} e inserisce il gioco. Se non conferma, tocca al successivo.</li>
+  <li>Se un tavolo è pieno si va in lista d'attesa: con 3 persone in attesa si apre un tavolo in più.</li>
+  <li><b>Membro</b>: chi frequenta il gruppo con regolarità ed entra nei turni. <b>Ospite</b>: chi viene ogni tanto, gioca ma non ha turni.</li>
+  <li>Le iscrizioni chiudono mercoledì alle ${esc(c.chiusOra)}.</li></ul>`;
   const d=$('#help');if(d.dataset.h!==h){const o=d.open;d.innerHTML=h;d.dataset.h=h;d.open=o}
 }
 
